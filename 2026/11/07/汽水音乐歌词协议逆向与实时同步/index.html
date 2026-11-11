@@ -1,0 +1,941 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+    <link rel="canonical" href="https://blog.newpon.top/2026/11/07/汽水音乐歌词协议逆向与实时同步/"/>
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Niezidong">
+  <meta name="keywords" content="Niezidong,Java,Spring Boot,分布式,微服务,架构设计,Netty,Redis,技术博客">
+  
+    <meta name="description" content="记录汽水音乐 PC 端歌词协议的完整逆向过程：从 Electron ASAR 与 source map 定位 GetTrackV2，到 Frida 抓取 Cronet 请求、还原 KRC 歌词格式">
+<meta property="og:type" content="article">
+<meta property="og:title" content="汽水音乐歌词协议逆向：从 Electron ASAR 到 KRC 实时同步">
+<meta property="og:url" content="https://blog.newpon.top/2026/11/07/%E6%B1%BD%E6%B0%B4%E9%9F%B3%E4%B9%90%E6%AD%8C%E8%AF%8D%E5%8D%8F%E8%AE%AE%E9%80%86%E5%90%91%E4%B8%8E%E5%AE%9E%E6%97%B6%E5%90%8C%E6%AD%A5/index.html">
+<meta property="og:site_name" content="Niezidong">
+<meta property="og:description" content="记录汽水音乐 PC 端歌词协议的完整逆向过程：从 Electron ASAR 与 source map 定位 GetTrackV2，到 Frida 抓取 Cronet 请求、还原 KRC 歌词格式">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-07T05:40:00.000Z">
+<meta property="article:modified_time" content="2026-11-11T12:09:13.425Z">
+<meta property="article:author" content="Niezidong">
+<meta property="article:tag" content="逆向工程">
+<meta property="article:tag" content="Frida">
+<meta property="article:tag" content="KRC">
+<meta property="article:tag" content="TTNet">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+    <meta name="google-site-verification" content="N6JBgzH9rNGetuGGxkXkXt_gjaEFrHZIuOPfWQck1EI" />
+<link rel="alternate" type="application/atom+xml" title="Niezidong" href="/atom.xml" />
+<link rel="alternate" type="application/rss+xml" title="Niezidong" href="/rss2.xml" />
+
+  
+  <title>汽水音乐歌词协议逆向：从 Electron ASAR 到 KRC 实时同步 - Niezidong</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+  
+<link rel="stylesheet" href="/css/custom.css">
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"blog.newpon.top","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":true,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"BlogPosting","headline":"汽水音乐歌词协议逆向：从 Electron ASAR 到 KRC 实时同步","description":"记录汽水音乐 PC 端歌词协议的完整逆向过程：从 Electron ASAR 与 source map 定位 GetTrackV2，到 Frida 抓取 Cronet 请求、还原 KRC 歌词格式","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.newpon.top/2026/11/07/%E6%B1%BD%E6%B0%B4%E9%9F%B3%E4%B9%90%E6%AD%8C%E8%AF%8D%E5%8D%8F%E8%AE%AE%E9%80%86%E5%90%91%E4%B8%8E%E5%AE%9E%E6%97%B6%E5%90%8C%E6%AD%A5/"},"datePublished":"2026-11-07T13:40:00+08:00","dateModified":"2026-11-11T20:09:13+08:00","author":{"@type":"Person","name":"Niezidong"},"publisher":{"@type":"Person","name":"Niezidong"}}
+  </script>
+  
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>NieBlong</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/links/" target="_self">
+                <i class="iconfont icon-link-fill"></i>
+                <span>友链</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/atom.xml" target="_blank">
+                <i class="iconfont icon-rss"></i>
+                <span>RSS</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/yuhany.jpg') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="汽水音乐歌词协议逆向：从 Electron ASAR 到 KRC 实时同步"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-author" aria-hidden="true"></i>
+        Niezidong
+      </span>
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-11-07 13:40" pubdate>
+          2026年11月7日 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3.2k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          27 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">汽水音乐歌词协议逆向：从 Electron ASAR 到 KRC 实时同步</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>我朋友在娱乐公司上班，用ai做了一个读取歌词的工具，但是没法做到实时歌声进度同步</p>
+<p>这篇文章记录一下整个过程：<strong>从 Electron 包结构、source map、GetTrackV2 接口，到 Frida 抓包、TTNet 签名、KRC 解析，最后接进自己的 Python 项目</strong>。</p>
+<blockquote>
+<p>目标版本：汽水音乐<br>目标接口：<code>POST https://api.qishui.com/luna/pc/track_v2</code><br>目标结果：根据 SMTC 的歌曲信息和播放进度，实时显示汽水原生 KRC 歌词</p>
+</blockquote>
+<hr>
+<h2 id="一、先看它到底是个什么应用"><a href="#一、先看它到底是个什么应用" class="headerlink" title="一、先看它到底是个什么应用"></a>一、先看它到底是个什么应用</h2><p>汽水音乐 PC 端安装在：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">D:\Program Files (x86)\Soda Music（我的安装位置）<br></code></pre></td></tr></table></figure>
+
+<p>目录结构是典型的 Electron 应用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">Soda Music/<br>├── SodaMusic.exe<br>├── resources/<br>│   ├── app.asar<br>│   ├── main.asar<br>│   └── app.asar.unpacked/<br>│       ├── ttnet.node<br>│       ├── sscronet.dll<br>│       └── metasecml.dll<br>└── ...<br></code></pre></td></tr></table></figure>
+
+<p>其中：</p>
+<ul>
+<li><code>app.asar</code>：渲染进程 &#x2F; 页面代码</li>
+<li><code>main.asar</code>：主进程 &#x2F; 服务代码</li>
+<li><code>desktopLyrics.asar</code>：桌面歌词窗口</li>
+<li><code>ttnet.node</code> + <code>sscronet.dll</code>：字节系 TTNet 网络栈和 native 请求签名</li>
+<li><code>metasecml.dll</code>：Metasec 安全相关 native 库</li>
+</ul>
+<p>先不要急着上调试器，Electron 应用最舒服的入口还是 ASAR 和 source map。</p>
+<hr>
+<h2 id="二、静态分析：从-ASAR-到-GetTrackV2"><a href="#二、静态分析：从-ASAR-到-GetTrackV2" class="headerlink" title="二、静态分析：从 ASAR 到 GetTrackV2"></a>二、静态分析：从 ASAR 到 GetTrackV2</h2><h3 id="1-解包-ASAR"><a href="#1-解包-ASAR" class="headerlink" title="1. 解包 ASAR"></a>1. 解包 ASAR</h3><p>用 <code>@electron/asar</code> 把几个包解出来：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">npx --<span class="hljs-built_in">yes</span> @electron/asar extract app.asar app<br>npx --<span class="hljs-built_in">yes</span> @electron/asar extract main.asar main<br>npx --<span class="hljs-built_in">yes</span> @electron/asar extract desktopLyrics.asar desktopLyrics<br></code></pre></td></tr></table></figure>
+
+<p>有些版本的 <code>app.asar</code> 里有 unpacked 文件，解包时可能报完整性校验失败，可以改用 <code>--unpack</code> 或者把 <code>app.asar.unpacked</code> 一起保留。</p>
+<h3 id="2-从-source-map-还原-TypeScript"><a href="#2-从-source-map-还原-TypeScript" class="headerlink" title="2. 从 source map 还原 TypeScript"></a>2. 从 source map 还原 TypeScript</h3><p>汽水很多 bundle 都带了 <code>.map</code>，直接用 Node 解析 source map，把 <code>sourcesContent</code> 还原回 <code>.ts</code>：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs js"><span class="hljs-keyword">const</span> fs = <span class="hljs-built_in">require</span>(<span class="hljs-string">&#x27;fs&#x27;</span>)<br><span class="hljs-keyword">const</span> map = <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">parse</span>(fs.<span class="hljs-title function_">readFileSync</span>(<span class="hljs-string">&#x27;player-BVSvMO7D.js.map&#x27;</span>, <span class="hljs-string">&#x27;utf8&#x27;</span>))<br><br>map.<span class="hljs-property">sources</span>.<span class="hljs-title function_">forEach</span>(<span class="hljs-function">(<span class="hljs-params">name, i</span>) =&gt;</span> &#123;<br>  <span class="hljs-keyword">const</span> content = map.<span class="hljs-property">sourcesContent</span>?.[i]<br>  <span class="hljs-keyword">if</span> (!content) <span class="hljs-keyword">return</span><br>  <span class="hljs-keyword">const</span> out = name.<span class="hljs-title function_">replace</span>(<span class="hljs-regexp">/^webpack:\/\/\//</span>, <span class="hljs-string">&#x27;&#x27;</span>).<span class="hljs-title function_">replace</span>(<span class="hljs-regexp">/\?.*$/</span>, <span class="hljs-string">&#x27;&#x27;</span>)<br>  fs.<span class="hljs-title function_">mkdirSync</span>(<span class="hljs-built_in">require</span>(<span class="hljs-string">&#x27;path&#x27;</span>).<span class="hljs-title function_">dirname</span>(out), &#123; <span class="hljs-attr">recursive</span>: <span class="hljs-literal">true</span> &#125;)<br>  fs.<span class="hljs-title function_">writeFileSync</span>(out, content)<br>&#125;)<br></code></pre></td></tr></table></figure>
+
+<p>还原后重点看这几个目录：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text">src_maps/<br>├── services/<br>│   ├── player/v4/model.ts<br>│   └── request/request.ts<br>├── idl/goapi/main.ts<br>└── desktopLyrics/<br>    └── Lyrics.vue<br></code></pre></td></tr></table></figure>
+
+<h3 id="3-找到-GetTrackV2"><a href="#3-找到-GetTrackV2" class="headerlink" title="3. 找到 GetTrackV2"></a>3. 找到 GetTrackV2</h3><p>在 <code>services/player/v4/model.ts</code> 里能看到播放详情请求：</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-title class_">GetTrackV2</span>(&#123;<br>  <span class="hljs-attr">media_type</span>: <span class="hljs-string">&#x27;track&#x27;</span>,<br>  <span class="hljs-attr">track_id</span>: trackId,<br>  <span class="hljs-attr">queue_type</span>: queueType,<br>  <span class="hljs-attr">scene_name</span>: sceneName,<br>  <span class="hljs-attr">limited_free_param</span>: limitedFreeParam,<br>&#125;)<br></code></pre></td></tr></table></figure>
+
+<p>再在 <code>idl/goapi/main.ts</code> 里找到实际调用位置，确认它的返回结构里包含：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">MediaDetail<br>├── track<br>├── track_player<br>└── lyric<br>    ├── content<br>    ├── type<br>    ├── hide_request_lyrics<br>    ├── lyric_contributor<br>    └── translation_contributor<br></code></pre></td></tr></table></figure>
+
+<p><code>lyric.content</code> 就是我们要的歌词正文。</p>
+<h3 id="4-看桌面歌词怎么解析"><a href="#4-看桌面歌词怎么解析" class="headerlink" title="4. 看桌面歌词怎么解析"></a>4. 看桌面歌词怎么解析</h3><p><code>desktopLyrics</code> 里的 <code>Lyrics.vue</code> 是最重要的参考，因为它就是汽水自己渲染桌面歌词的逻辑。</p>
+<p>它判断 KRC 的方式很直接：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs js">/^\[\d+,/.<span class="hljs-title function_">test</span>(line)<br></code></pre></td></tr></table></figure>
+
+<p>如果是 KRC，就按行拆：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">[行开始毫秒,行时长毫秒]&lt;字偏移毫秒,字时长毫秒,0&gt;字...<br></code></pre></td></tr></table></figure>
+
+<p>例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">[470,4170]&lt;0,410,0&gt;听&lt;440,410,0&gt;戏&lt;1200,410,0&gt;人&lt;1840,410,0&gt;叹<br></code></pre></td></tr></table></figure>
+
+<p>解析规则：</p>
+<ol>
+<li><code>[start, duration]</code> 是整行的时间轴；</li>
+<li>每个 <code>&lt;offset, duration, 0&gt;</code> 后面跟一个或多个字；</li>
+<li>字的实际开始时间 &#x3D; <code>行开始 + offset</code>；</li>
+<li>如果一段文字对应一个 tag，则字时长按字数均分；</li>
+<li>去掉 <code>&lt;...&gt;</code> 标签之后就是显示文本。</li>
+</ol>
+<p>这个解析逻辑比猜 LRC 靠谱得多，直接照抄即可。</p>
+<hr>
+<h2 id="三、运行时：把真正的请求抓出来"><a href="#三、运行时：把真正的请求抓出来" class="headerlink" title="三、运行时：把真正的请求抓出来"></a>三、运行时：把真正的请求抓出来</h2><p>静态代码只能看到“它要调 GetTrackV2”，但请求头里的 <code>X-Helios</code>、<code>X-Medusa</code> 这些动态签名，代码里是看不到的。</p>
+<h3 id="1-Hook-Cronet"><a href="#1-Hook-Cronet" class="headerlink" title="1. Hook Cronet"></a>1. Hook Cronet</h3><p>汽水底层走的是 TTNet &#x2F; Cronet。用 Frida attach 到主进程，hook：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">sscronet.dll!Cronet_UrlRequest_InitWithParams<br></code></pre></td></tr></table></figure>
+
+<p>Frida 脚本的核心逻辑：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br></pre></td><td class="code"><pre><code class="hljs js"><span class="hljs-keyword">const</span> mod = <span class="hljs-title class_">Process</span>.<span class="hljs-title function_">getModuleByName</span>(<span class="hljs-string">&#x27;sscronet.dll&#x27;</span>)<br><span class="hljs-keyword">const</span> init = mod.<span class="hljs-title function_">getExportByName</span>(<span class="hljs-string">&#x27;Cronet_UrlRequest_InitWithParams&#x27;</span>)<br><br><span class="hljs-title class_">Interceptor</span>.<span class="hljs-title function_">attach</span>(init, &#123;<br>  <span class="hljs-title function_">onEnter</span>(<span class="hljs-params">args</span>) &#123;<br>    <span class="hljs-keyword">const</span> url = args[<span class="hljs-number">2</span>].<span class="hljs-title function_">readUtf8String</span>()<br>    <span class="hljs-keyword">if</span> (!url || !url.<span class="hljs-title function_">includes</span>(<span class="hljs-string">&#x27;/luna/pc/track_v2&#x27;</span>)) <span class="hljs-keyword">return</span><br><br>    <span class="hljs-keyword">const</span> size = <span class="hljs-keyword">new</span> <span class="hljs-title class_">NativeFunction</span>(<br>      mod.<span class="hljs-title function_">getExportByName</span>(<span class="hljs-string">&#x27;Cronet_UrlRequestParams_request_headers_size&#x27;</span>),<br>      <span class="hljs-string">&#x27;int&#x27;</span>, [<span class="hljs-string">&#x27;pointer&#x27;</span>]<br>    )(args[<span class="hljs-number">3</span>])<br><br>    <span class="hljs-keyword">const</span> at = <span class="hljs-keyword">new</span> <span class="hljs-title class_">NativeFunction</span>(<br>      mod.<span class="hljs-title function_">getExportByName</span>(<span class="hljs-string">&#x27;Cronet_UrlRequestParams_request_headers_at&#x27;</span>),<br>      <span class="hljs-string">&#x27;pointer&#x27;</span>, [<span class="hljs-string">&#x27;pointer&#x27;</span>, <span class="hljs-string">&#x27;int&#x27;</span>]<br>    )<br>    <span class="hljs-keyword">const</span> name = <span class="hljs-keyword">new</span> <span class="hljs-title class_">NativeFunction</span>(<br>      mod.<span class="hljs-title function_">getExportByName</span>(<span class="hljs-string">&#x27;Cronet_HttpHeader_name_get&#x27;</span>),<br>      <span class="hljs-string">&#x27;pointer&#x27;</span>, [<span class="hljs-string">&#x27;pointer&#x27;</span>]<br>    )<br>    <span class="hljs-keyword">const</span> value = <span class="hljs-keyword">new</span> <span class="hljs-title class_">NativeFunction</span>(<br>      mod.<span class="hljs-title function_">getExportByName</span>(<span class="hljs-string">&#x27;Cronet_HttpHeader_value_get&#x27;</span>),<br>      <span class="hljs-string">&#x27;pointer&#x27;</span>, [<span class="hljs-string">&#x27;pointer&#x27;</span>]<br>    )<br><br>    <span class="hljs-keyword">const</span> headers = &#123;&#125;<br>    <span class="hljs-keyword">for</span> (<span class="hljs-keyword">let</span> i = <span class="hljs-number">0</span>; i &lt; size; i++) &#123;<br>      <span class="hljs-keyword">const</span> h = <span class="hljs-title function_">at</span>(args[<span class="hljs-number">3</span>], i)<br>      headers[<span class="hljs-title function_">name</span>(h).<span class="hljs-title function_">readUtf8String</span>().<span class="hljs-title function_">toLowerCase</span>()] =<br>        <span class="hljs-title function_">value</span>(h).<span class="hljs-title function_">readUtf8String</span>()<br>    &#125;<br><br>    <span class="hljs-title function_">send</span>(&#123; url, headers &#125;)<br>  &#125;<br>&#125;)<br></code></pre></td></tr></table></figure>
+
+<p>抓到之后，实际请求长这样（敏感值已替换）：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs http">POST https://api.qishui.com/luna/pc/track_v2?aid=386088&amp;app_name=luna_pc&amp;region=cn&amp;geo_region=cn&amp;os_region=cn&amp;sim_region=&amp;device_id=&lt;DEVICE_ID&gt;&amp;cdid=&amp;iid=&lt;IID&gt;&amp;version_name=3.8.0&amp;version_code=30080000&amp;channel=official&amp;build_mode=master&amp;network_carrier=&amp;ac=wifi&amp;tz_name=Asia%2FShanghai&amp;resolution=&amp;device_platform=windows&amp;device_type=Windows&amp;os_version=Windows+11+Home+China&amp;fp=&lt;DEVICE_ID&gt;<br><span class="hljs-attribute">content-type</span><span class="hljs-punctuation">: </span>application/json; charset=utf-8<br><span class="hljs-attribute">user-agent</span><span class="hljs-punctuation">: </span>LunaPC/3.8.0(467160162)<br><span class="hljs-attribute">x-ss-stub</span><span class="hljs-punctuation">: </span>&lt;BODY_MD5_UPPER&gt;<br><span class="hljs-attribute">x-helios</span><span class="hljs-punctuation">: </span>&lt;DYNAMIC_SIGN&gt;<br><span class="hljs-attribute">x-medusa</span><span class="hljs-punctuation">: </span>&lt;DYNAMIC_SIGN&gt;<br><span class="hljs-attribute">cookie</span><span class="hljs-punctuation">: </span>&lt;COOKIE&gt;<br><span class="hljs-attribute">x-luna-background-type</span><span class="hljs-punctuation">: </span>foreground<br><span class="hljs-attribute">x-luna-is-background-req</span><span class="hljs-punctuation">: </span>0<br><span class="hljs-attribute">x-luna-is-local-user</span><span class="hljs-punctuation">: </span>0<br></code></pre></td></tr></table></figure>
+
+<h3 id="2-请求-Body"><a href="#2-请求-Body" class="headerlink" title="2. 请求 Body"></a>2. 请求 Body</h3><p>普通队列的 Body：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span><br>  <span class="hljs-attr">&quot;track_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&lt;TRACK_ID&gt;&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;media_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;track&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;queue_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;daily_mix&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;scene_name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;track_reco&quot;</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+
+<p>VIP &#x2F; 限制免费歌曲会多一个 <code>limited_free_param</code>：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span><br>  <span class="hljs-attr">&quot;track_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&lt;TRACK_ID&gt;&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;media_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;track&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;queue_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;daily_mix&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;limited_free_param&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;from_other_queue&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;is_login_support&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;is_logout_support&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;queue_types&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;limited_free&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;expire_time&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1793973946</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;sign&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&lt;SERVER_SIGN&gt;&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;sign_version&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2.0&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;limited_free_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;rewind_prev_intercept_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;intercept_type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;track_value&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&quot;</span><br>  <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;scene_name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;track_reco&quot;</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+
+<h3 id="3-X-SS-STUB-是什么"><a href="#3-X-SS-STUB-是什么" class="headerlink" title="3. X-SS-STUB 是什么"></a>3. X-SS-STUB 是什么</h3><p><code>x-ss-stub</code> 就是 Body 的 MD5，大写：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs js"><span class="hljs-keyword">const</span> crypto = <span class="hljs-built_in">require</span>(<span class="hljs-string">&#x27;crypto&#x27;</span>)<br><span class="hljs-keyword">const</span> stub = crypto.<span class="hljs-title function_">createHash</span>(<span class="hljs-string">&#x27;md5&#x27;</span>).<span class="hljs-title function_">update</span>(body).<span class="hljs-title function_">digest</span>(<span class="hljs-string">&#x27;hex&#x27;</span>).<span class="hljs-title function_">toUpperCase</span>()<br></code></pre></td></tr></table></figure>
+
+<p>这个头少了会直接报：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">net::ERR_TTNET_POST_MD5_HEADER_NOT_FOUND<br></code></pre></td></tr></table></figure>
+
+<h3 id="4-拿真实请求重放"><a href="#4-拿真实请求重放" class="headerlink" title="4. 拿真实请求重放"></a>4. 拿真实请求重放</h3><p>把抓到的完整 URL、Headers、Body 拼回去重放，正常情况下会返回 <code>200</code> 和完整 JSON：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span><br>  <span class="hljs-attr">&quot;status_info&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;log_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;...&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;now&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1793804162</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;lyric&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;content&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;[25380,7430]&lt;0,350,0&gt;爱&lt;400,350,0&gt;像&lt;840,350,0&gt;是...&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;hide_request_lyrics&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;krc&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;lyric_contributor&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;filter_reason&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;not_luna_user&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;translation_contributor&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><span class="hljs-punctuation">&#125;</span><br>  <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;track&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;...&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;...&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;artists&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>...<span class="hljs-punctuation">]</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;track_player&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> ... <span class="hljs-punctuation">&#125;</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+
+<p>但这里有个坑：<strong>直接拿 Python &#x2F; curl 裸请求，Body 和 Cookie 都对了，也可能返回 200 空 body</strong>。原因是缺少 <code>x-helios</code> &#x2F; <code>x-medusa</code>，这两个不是普通 JS 能生成的，而是 TTNet &#x2F; Metasec 在 native 层做掉的。</p>
+<hr>
+<h2 id="四、绕过签名：把-ttnet-node-变成独立客户端"><a href="#四、绕过签名：把-ttnet-node-变成独立客户端" class="headerlink" title="四、绕过签名：把 ttnet.node 变成独立客户端"></a>四、绕过签名：把 ttnet.node 变成独立客户端</h2><p>一开始想直接逆 <code>metasecml.dll</code>，但它是个很大的混淆 native 库，成本不低。后来换了个思路：</p>
+<blockquote>
+<p>汽水自己就带了 <code>ttnet.node</code>，为什么不让它帮我发请求？</p>
+</blockquote>
+<p><code>ttnet.node</code> 的导出很少：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">hello<br>initTTNet<br>shutdownTTNet<br>triggerGetDomain<br>request<br>cancel<br></code></pre></td></tr></table></figure>
+
+<h3 id="1-在普通-Node-里加载"><a href="#1-在普通-Node-里加载" class="headerlink" title="1. 在普通 Node 里加载"></a>1. 在普通 Node 里加载</h3><p><code>ttnet.node</code> 可以在系统 Node 里加载，但初始化时要注意：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs js"><span class="hljs-keyword">const</span> ttnet = <span class="hljs-built_in">require</span>(<span class="hljs-string">&#x27;D:/Program Files (x86)/Soda Music/resources/app.asar.unpacked/ttnet.node&#x27;</span>)<br><br>ttnet.<span class="hljs-title function_">initTTNet</span>(&#123;<br>  <span class="hljs-attr">storagePath</span>: <span class="hljs-string">&#x27;...&#x27;</span>,<br>  <span class="hljs-attr">appId</span>: <span class="hljs-string">&#x27;386088&#x27;</span>,<br>  <span class="hljs-attr">appName</span>: <span class="hljs-string">&#x27;luna_pc&#x27;</span>,<br>  <span class="hljs-attr">deviceId</span>: <span class="hljs-string">&#x27;&lt;DEVICE_ID&gt;&#x27;</span>,<br>  <span class="hljs-attr">versionCode</span>: <span class="hljs-number">30080000</span>,<br>  <span class="hljs-attr">deviceType</span>: <span class="hljs-string">&#x27;Windows&#x27;</span>,<br>  <span class="hljs-attr">channel</span>: <span class="hljs-string">&#x27;official&#x27;</span>,<br>  <span class="hljs-attr">devicePlatform</span>: <span class="hljs-string">&#x27;windows&#x27;</span>,<br>  <span class="hljs-attr">uuid</span>: <span class="hljs-string">&#x27;&lt;DEVICE_ID&gt;&#x27;</span>,<br>  <span class="hljs-attr">updateVersionCode</span>: <span class="hljs-number">30080000</span>,<br>  <span class="hljs-attr">tncHostFirst</span>: <span class="hljs-string">&#x27;tnc3-bjlgy.zijieapi.com&#x27;</span>,<br>  <span class="hljs-attr">tncHostSecond</span>: <span class="hljs-string">&#x27;tnc3-alisc1.zijieapi.com&#x27;</span>,<br>  <span class="hljs-attr">tncHostThird</span>: <span class="hljs-string">&#x27;tnc3-aliec2.zijieapi.com&#x27;</span>,<br>  <span class="hljs-attr">isMainProcess</span>: <span class="hljs-string">&#x27;1&#x27;</span>,<br>  <span class="hljs-attr">httpDns</span>: <span class="hljs-string">&#x27;dig.bdurl.net&#x27;</span>,<br>  <span class="hljs-attr">domainNetlog</span>: <span class="hljs-string">&#x27;crash.snssdk.com&#x27;</span>,<br>  <span class="hljs-attr">domainBoe</span>: <span class="hljs-string">&#x27;.boe-gateway.byted.org&#x27;</span>,<br>  <span class="hljs-attr">domainDefaultJson</span>: <span class="hljs-string">&#x27;&#123;&#125;&#x27;</span>,<br>  <span class="hljs-attr">tncHeaders</span>: [],<br>  <span class="hljs-attr">tncQueries</span>: &#123; <span class="hljs-attr">iid</span>: <span class="hljs-string">&#x27;&lt;IID&gt;&#x27;</span> &#125;,<br>  <span class="hljs-attr">tncLoadFlags</span>: <span class="hljs-number">0</span>,<br>  <span class="hljs-attr">httpDnsLoadFlags</span>: <span class="hljs-number">0</span>,<br>  <span class="hljs-attr">useDomesticStoreRegion</span>: <span class="hljs-literal">true</span>,<br>  <span class="hljs-attr">useInjectMode</span>: <span class="hljs-literal">false</span>,<br>&#125;)<br></code></pre></td></tr></table></figure>
+
+<p>关键点是 <code>useInjectMode: false</code>。在 Electron 里它用的是 Chromium 的 global context；普通 Node 没有这个上下文，用 <code>true</code> 会直接报：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">NO global context<br></code></pre></td></tr></table></figure>
+
+<h3 id="2-request-的回调不是-onResponse"><a href="#2-request-的回调不是-onResponse" class="headerlink" title="2. request 的回调不是 onResponse"></a>2. request 的回调不是 onResponse</h3><p><code>ttnet.request</code> 的第二个参数不是 <code>onResponse/onData</code>，而是单个 <code>onEvent</code>：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs js">ttnet.<span class="hljs-title function_">request</span>(&#123;<br>  url,<br>  <span class="hljs-attr">method</span>: <span class="hljs-string">&#x27;POST&#x27;</span>,<br>  headers,<br>  <span class="hljs-attr">body</span>: <span class="hljs-title class_">Buffer</span>.<span class="hljs-title function_">from</span>(body),<br>  <span class="hljs-attr">requestTimeout</span>: <span class="hljs-number">15000</span>,<br>&#125;, &#123;<br>  <span class="hljs-title function_">onEvent</span>(<span class="hljs-params">event</span>) &#123;<br>    <span class="hljs-keyword">if</span> (event.<span class="hljs-property">type</span> === <span class="hljs-string">&#x27;response&#x27;</span>) &#123;<br>      <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(event.<span class="hljs-property">statusCode</span>, event.<span class="hljs-property">headers</span>)<br>    &#125; <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (event.<span class="hljs-property">type</span> === <span class="hljs-string">&#x27;data&#x27;</span>) &#123;<br>      chunks.<span class="hljs-title function_">push</span>(event.<span class="hljs-property">data</span>)<br>    &#125; <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (event.<span class="hljs-property">type</span> === <span class="hljs-string">&#x27;end&#x27;</span>) &#123;<br>      <span class="hljs-keyword">const</span> json = <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">parse</span>(<span class="hljs-title class_">Buffer</span>.<span class="hljs-title function_">concat</span>(chunks).<span class="hljs-title function_">toString</span>(<span class="hljs-string">&#x27;utf8&#x27;</span>))<br>      <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(json.<span class="hljs-property">lyric</span>.<span class="hljs-property">content</span>)<br>    &#125; <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (event.<span class="hljs-property">type</span> === <span class="hljs-string">&#x27;error&#x27;</span>) &#123;<br>      <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">error</span>(event.<span class="hljs-property">error</span>)<br>    &#125;<br>  &#125;<br>&#125;)<br></code></pre></td></tr></table></figure>
+
+<h3 id="3-请求里只需要补-X-SS-STUB"><a href="#3-请求里只需要补-X-SS-STUB" class="headerlink" title="3. 请求里只需要补 X-SS-STUB"></a>3. 请求里只需要补 X-SS-STUB</h3><p><code>ttnet.node</code> 会负责：</p>
+<ul>
+<li>生成 <code>X-Helios</code> &#x2F; <code>X-Medusa</code></li>
+<li>走 TTNet 的 DNS &#x2F; 连接 &#x2F; 压缩</li>
+<li>处理响应流</li>
+</ul>
+<p>我们只需要补：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">content-type<br>user-agent<br>x-ss-stub<br>x-luna-background-type<br>x-luna-is-background-req<br>x-luna-is-local-user<br></code></pre></td></tr></table></figure>
+
+<p>实测<strong>免费曲库的歌不带 Cookie 也能拿到歌词</strong>（本文测试的几首都是），所以独立客户端不需要去解 Chromium 的 Cookies；但 VIP &#x2F; 受限歌曲大概率依赖登录态，没验证过就别当通用结论。</p>
+<p>最后封装成了 <code>soda_client.js</code>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">node soda_client.js &lt;TRACK_ID&gt;<br></code></pre></td></tr></table></figure>
+
+<p>输出一行完整 <code>track_v2</code> JSON，Python 端直接 <code>json.loads</code>。</p>
+<hr>
+<h2 id="五、接进自己的项目"><a href="#五、接进自己的项目" class="headerlink" title="五、接进自己的项目"></a>五、接进自己的项目</h2><h3 id="1-从-QueueCache-找-track-id"><a href="#1-从-QueueCache-找-track-id" class="headerlink" title="1. 从 QueueCache 找 track_id"></a>1. 从 QueueCache 找 track_id</h3><p>SMTC 只给歌名、歌手、专辑、播放进度，不给汽水的 <code>track_id</code>。</p>
+<p>汽水的本地队列缓存在：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">%APPDATA%\SodaMusic\LunaStorage\QueueCache<br></code></pre></td></tr></table></figure>
+
+<p>文件是 <code>LUNA</code> 头 + gzip JSON：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">with</span> <span class="hljs-built_in">open</span>(path, <span class="hljs-string">&#x27;rb&#x27;</span>) <span class="hljs-keyword">as</span> f:<br>    raw = f.read()<br><span class="hljs-keyword">if</span> raw[:<span class="hljs-number">4</span>] == <span class="hljs-string">b&#x27;LUNA&#x27;</span>:<br>    raw = gzip.decompress(raw[<span class="hljs-number">4</span>:])<br>data = json.loads(raw.decode(<span class="hljs-string">&#x27;utf-8&#x27;</span>))<br></code></pre></td></tr></table></figure>
+
+<p>遍历 <code>queue[&#39;playables&#39;]</code>，用 SMTC 的歌名&#x2F;歌手匹配，就能拿到 <code>track_id</code>。</p>
+<h3 id="2-KRC-解析"><a href="#2-KRC-解析" class="headerlink" title="2. KRC 解析"></a>2. KRC 解析</h3><p><code>server.py</code> 里增加了 <code>parse_krc()</code>（下面省略了署名行过滤 <code>CREDIT_RE</code>、垃圾行过滤 <code>JUNK_RE</code> 和 <code>(t, text)</code> 去重，完整版看仓库；不滤掉”作词&#x2F;作曲”行的话它们会混进歌词里）：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">parse_krc</span>(<span class="hljs-params">text</span>):<br>    rows = []<br>    <span class="hljs-keyword">for</span> raw <span class="hljs-keyword">in</span> text.splitlines():<br>        m = re.<span class="hljs-keyword">match</span>(<span class="hljs-string">r&#x27;^\[(\d+),(\d+)\](.*)$&#x27;</span>, raw.strip())<br>        <span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> m:<br>            <span class="hljs-keyword">continue</span><br>        start_ms = <span class="hljs-built_in">int</span>(m.group(<span class="hljs-number">1</span>))<br>        content = m.group(<span class="hljs-number">3</span>)<br>        chars = []<br>        pending = <span class="hljs-literal">None</span><br>        <span class="hljs-keyword">for</span> part <span class="hljs-keyword">in</span> re.split(<span class="hljs-string">r&#x27;(&lt;[^&gt;]*&gt;)&#x27;</span>, content):<br>            <span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> part:<br>                <span class="hljs-keyword">continue</span><br>            <span class="hljs-keyword">if</span> part.startswith(<span class="hljs-string">&#x27;&lt;&#x27;</span>) <span class="hljs-keyword">and</span> part.endswith(<span class="hljs-string">&#x27;&gt;&#x27;</span>):<br>                tm = re.<span class="hljs-keyword">match</span>(<span class="hljs-string">r&#x27;&lt;(\d+),(\d+)(?:,[^&gt;]*)?&gt;&#x27;</span>, part)<br>                <span class="hljs-keyword">if</span> tm:<br>                    pending = (<span class="hljs-built_in">int</span>(tm.group(<span class="hljs-number">1</span>)), <span class="hljs-built_in">int</span>(tm.group(<span class="hljs-number">2</span>)))<br>                <span class="hljs-keyword">continue</span><br>            part = part.replace(<span class="hljs-string">&#x27;\u3000&#x27;</span>, <span class="hljs-string">&#x27; &#x27;</span>)<br>            <span class="hljs-keyword">if</span> pending <span class="hljs-keyword">is</span> <span class="hljs-literal">None</span>:<br>                <span class="hljs-keyword">for</span> ch <span class="hljs-keyword">in</span> part:<br>                    chars.append(&#123;<br>                        <span class="hljs-string">&#x27;t&#x27;</span>: <span class="hljs-built_in">round</span>(start_ms / <span class="hljs-number">1000.0</span>, <span class="hljs-number">3</span>),<br>                        <span class="hljs-string">&#x27;d&#x27;</span>: <span class="hljs-number">0.0</span>,<br>                        <span class="hljs-string">&#x27;c&#x27;</span>: ch,<br>                    &#125;)<br>                <span class="hljs-keyword">continue</span><br>            offset_ms, dur_ms = pending<br>            n = <span class="hljs-built_in">len</span>(part)<br>            per = <span class="hljs-built_in">float</span>(dur_ms) / n <span class="hljs-keyword">if</span> n <span class="hljs-keyword">else</span> <span class="hljs-number">0.0</span><br>            <span class="hljs-keyword">for</span> idx, ch <span class="hljs-keyword">in</span> <span class="hljs-built_in">enumerate</span>(part):<br>                chars.append(&#123;<br>                    <span class="hljs-string">&#x27;t&#x27;</span>: <span class="hljs-built_in">round</span>((start_ms + offset_ms + idx * per) / <span class="hljs-number">1000.0</span>, <span class="hljs-number">3</span>),<br>                    <span class="hljs-string">&#x27;d&#x27;</span>: <span class="hljs-built_in">round</span>(per / <span class="hljs-number">1000.0</span>, <span class="hljs-number">3</span>),<br>                    <span class="hljs-string">&#x27;c&#x27;</span>: ch,<br>                &#125;)<br>            pending = <span class="hljs-literal">None</span><br>        plain = <span class="hljs-string">&#x27;&#x27;</span>.join(c[<span class="hljs-string">&#x27;c&#x27;</span>] <span class="hljs-keyword">for</span> c <span class="hljs-keyword">in</span> chars).strip()<br>        <span class="hljs-keyword">if</span> plain:<br>            rows.append(&#123;<br>                <span class="hljs-string">&#x27;t&#x27;</span>: <span class="hljs-built_in">round</span>(start_ms / <span class="hljs-number">1000.0</span>, <span class="hljs-number">2</span>),<br>                <span class="hljs-string">&#x27;text&#x27;</span>: plain,<br>                <span class="hljs-string">&#x27;chars&#x27;</span>: chars,<br>            &#125;)<br>    <span class="hljs-keyword">return</span> rows<br></code></pre></td></tr></table></figure>
+
+<p>保留 <code>chars</code> 的原因不是行级歌词，而是为了后面的<strong>逐字进度效果</strong>。</p>
+<h3 id="3-最终调用链"><a href="#3-最终调用链" class="headerlink" title="3. 最终调用链"></a>3. 最终调用链</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text">Windows SMTC<br>  ├── 歌名 / 歌手 / 播放进度<br>  ↓<br>soda_queue_track()<br>  ├── 从 QueueCache 匹配 track_id<br>  ↓<br>soda_fetch_lyrics()<br>  ├── 调用 soda_client.js<br>  ├── ttnet.node 动态签名<br>  ↓<br>track_v2 响应<br>  ├── lyric.content (KRC)<br>  ↓<br>parse_krc()<br>  ├── 行 + 逐字时间<br>  ↓<br>前端 Canvas 歌词层<br></code></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="六、SMTC-的-timeline-是冻结的"><a href="#六、SMTC-的-timeline-是冻结的" class="headerlink" title="六、SMTC 的 timeline 是冻结的"></a>六、SMTC 的 timeline 是冻结的</h2><p>项目做好后遇到一个很典型的问题：</p>
+<blockquote>
+<p>汽水音乐已经在播放时，启动项目，歌词进度会从 0 秒开始；切一首歌就正常了。</p>
+</blockquote>
+<p>原因是汽水只在切歌、暂停、拖动这些事件时上报一次 SMTC timeline，之后 <code>position</code> 一直冻结在<strong>歌曲开始时的位置</strong>。</p>
+<p>用 Windows API 读出来是这样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">position         = 0.061s<br>last_updated_time = 132 秒前<br>playing           = true<br></code></pre></td></tr></table></figure>
+
+<p>也就是说：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">最后一次快照位置 = 0.061s<br>距离快照时间已经过了 132s<br>真实播放位置 ≈ 0.061 + 132 = 132.061s<br></code></pre></td></tr></table></figure>
+
+<p>原来的代码第一次读取时只取了 <code>position</code>，所以从 0 秒开始；切歌后汽水推了新的 timeline，才恢复正常。</p>
+<p>第一次读取的校正：</p>
+<p>但只修这个还不够。上线后很快又踩了第二个坑：</p>
+<blockquote>
+<p>暂停汽水音乐，歌词还在继续滚。</p>
+</blockquote>
+<p>原因是<strong>汽水暂停时经常不推送新的 timeline 快照</strong>——系统侧只把播放状态改成 <code>paused</code>，<code>position</code> 还停在旧位置。如果”是否在推进”这个标志只在收到新快照时更新，那暂停后它还停留在”播放中”，本地时钟就会一直把进度往前推。</p>
+<p>所以完整的修复是一个三分支状态机，每次读取（0.3s 一次）都走一遍：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs python">fresh = (<span class="hljs-number">0</span> &lt;= gap &lt; <span class="hljs-number">2.5</span>)          <span class="hljs-comment"># 汽水刚刚上报过</span><br><span class="hljs-keyword">if</span> <span class="hljs-variable language_">self</span>.frozen_wall == <span class="hljs-number">0.0</span>:<br>    <span class="hljs-comment"># 分支 1：首次观察，用 pos + gap 校正到真实进度（上面那段）</span><br>    ...<br><span class="hljs-keyword">elif</span> fresh <span class="hljs-keyword">or</span> <span class="hljs-built_in">abs</span>(pos - <span class="hljs-variable language_">self</span>.frozen_pos) &gt; <span class="hljs-number">0.4</span>:<br>    <span class="hljs-comment"># 分支 2：拿到新快照（切歌、拖动）</span><br>    <span class="hljs-comment"># 快照是 gap 秒前的真实时刻，基准墙钟回拨 gap，消除轮询滞后</span><br>    back = gap <span class="hljs-keyword">if</span> fresh <span class="hljs-keyword">else</span> <span class="hljs-number">0.0</span><br>    <span class="hljs-variable language_">self</span>.frozen_pos = pos<br>    <span class="hljs-variable language_">self</span>.frozen_wall = wall_now - back<br>    <span class="hljs-variable language_">self</span>.frozen_playing = playing<br>    cur = pos<br><span class="hljs-keyword">elif</span> <span class="hljs-variable language_">self</span>.frozen_playing != playing:<br>    <span class="hljs-comment"># 分支 3：状态切换但没有新快照（暂停/恢复的常态）</span><br>    <span class="hljs-comment"># 暂停 -&gt; 冻结在当前推算位置；恢复 -&gt; 从当前推算位置继续</span><br>    est = <span class="hljs-variable language_">self</span>.frozen_pos + (wall_now - <span class="hljs-variable language_">self</span>.frozen_wall<br>                             <span class="hljs-keyword">if</span> <span class="hljs-variable language_">self</span>.frozen_playing <span class="hljs-keyword">else</span> <span class="hljs-number">0.0</span>)<br>    <span class="hljs-variable language_">self</span>.frozen_pos = est<br>    <span class="hljs-variable language_">self</span>.frozen_wall = wall_now<br>    <span class="hljs-variable language_">self</span>.frozen_playing = playing<br>    cur = est<br><span class="hljs-keyword">else</span>:<br>    <span class="hljs-comment"># 分支 4：timeline 冻结中，本地单调时钟推进，封顶不超曲长</span><br>    cur = <span class="hljs-variable language_">self</span>.frozen_pos + (wall_now - <span class="hljs-variable language_">self</span>.frozen_wall<br>                             <span class="hljs-keyword">if</span> <span class="hljs-variable language_">self</span>.frozen_playing <span class="hljs-keyword">else</span> <span class="hljs-number">0.0</span>)<br></code></pre></td></tr></table></figure>
+
+<p>其中分支 3 是”暂停不停”的直接解药；分支 2 里回拨 <code>gap</code> 秒还有个附带好处：快照其实是几秒前生成的，不回拨的话进度会永远慢一拍。</p>
+<p>实测采样（3 秒间隔）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">T+0s: status=playing cur=51.35<br>T+3s: status=playing cur=54.37  (Δ=3.01)<br>T+6s: status=playing cur=57.38  (Δ=3.01)<br>T+9s: status=playing cur=60.40  (Δ=3.01)<br></code></pre></td></tr></table></figure>
+
+<p>暂停后连续采样 <code>Δ=0.00</code>，完全冻结；恢复播放从冻结位置无缝续推。</p>
+<h2 id="七、验证结果"><a href="#七、验证结果" class="headerlink" title="七、验证结果"></a>七、验证结果</h2><p>验证项：</p>
+<table>
+<thead>
+<tr>
+<th>验证项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>真实签名的 <code>track_v2</code> 请求重放</td>
+<td>200，返回完整 JSON</td>
+</tr>
+<tr>
+<td><code>lyric.type</code></td>
+<td><code>krc</code></td>
+</tr>
+<tr>
+<td>《恋人》KRC</td>
+<td>36 行，逐字时间正常</td>
+</tr>
+<tr>
+<td>《第57次取消发送》</td>
+<td>可正常拉取</td>
+</tr>
+<tr>
+<td>启动时汽水已在播放</td>
+<td>通过 <code>last_updated_time</code> 校正到真实进度</td>
+</tr>
+<tr>
+<td>播放中持续采样（3s 间隔）</td>
+<td>Δ&#x3D;3.01s，误差 0.3%</td>
+</tr>
+<tr>
+<td>暂停后连续采样</td>
+<td>Δ&#x3D;0.00，进度完全冻结</td>
+</tr>
+<tr>
+<td>歌词条 Canvas 绘制</td>
+<td><code>/bar</code> 与 <code>/lyric</code> 均正常</td>
+</tr>
+<tr>
+<td>汽水卸载&#x2F;数据目录缺失</td>
+<td>静默降级到 QQ&#x2F;网易云 LRC（无界面提示，见第八节）</td>
+</tr>
+</tbody></table>
+<p>这是《恋人》返回的歌词开头：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">[25380,7430]&lt;0,350,0&gt;爱&lt;400,350,0&gt;像&lt;840,350,0&gt;是&lt;1280,350,0&gt;一&lt;1720,350,0&gt;场&lt;2080,350,0&gt;小&lt;2840,350,0&gt;雨...<br></code></pre></td></tr></table></figure>
+
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/%E6%8A%80%E6%9C%AF%E5%88%86%E4%BA%AB/" class="category-chain-item">技术分享</a>
+  
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/%E9%80%86%E5%90%91%E5%B7%A5%E7%A8%8B/" class="print-no-link">#逆向工程</a>
+      
+        <a href="/tags/Frida/" class="print-no-link">#Frida</a>
+      
+        <a href="/tags/KRC/" class="print-no-link">#KRC</a>
+      
+        <a href="/tags/TTNet/" class="print-no-link">#TTNet</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>汽水音乐歌词协议逆向：从 Electron ASAR 到 KRC 实时同步</div>
+      <div>https://blog.newpon.top/2026/11/07/汽水音乐歌词协议逆向与实时同步/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Niezidong</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年11月7日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/10/13/dell-wyse3040-giwifi-autologin/" title="宿舍网络自由：Dell Wyse 3040 软路由实战 GiWiFi 校园网逆向与自动保活">
+                        <span class="hidden-mobile">宿舍网络自由：Dell Wyse 3040 软路由实战 GiWiFi 校园网逆向与自动保活</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+  
+  
+    <article id="comments" lazyload>
+      
+  <script type="text/javascript">
+    Fluid.utils.loadComments('#comments', function() {
+      var light = 'github-light';
+      var dark = 'github-dark';
+      var schema = document.documentElement.getAttribute('data-user-color-scheme');
+      if (schema === 'dark') {
+        schema = dark;
+      } else {
+        schema = light;
+      }
+      window.UtterancesThemeLight = light;
+      window.UtterancesThemeDark = dark;
+      var s = document.createElement('script');
+      s.setAttribute('src', 'https://utteranc.es/client.js');
+      s.setAttribute('repo', 'NowPion/NowPion.github.io');
+      s.setAttribute('issue-term', 'title');
+      
+      s.setAttribute('label', 'utterances');
+      
+      s.setAttribute('theme', schema);
+      s.setAttribute('crossorigin', 'anonymous');
+      document.getElementById('comments').appendChild(s);
+    })
+  </script>
+  <noscript>Please enable JavaScript to view the comments</noscript>
+
+
+    </article>
+  
+
+
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+  
+<script src="/js/custom.js"></script>
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
